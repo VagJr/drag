@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>NITROLINE: Drag Masters</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="/socket.io/socket.io.js"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <div id="app">
+    <header class="header">
+      <h1>NITROLINE: Drag Masters</h1>
+      <span class="tagline">Drag Racing Online • Física Técnica • Tuning Profissional</span>
+    </header>
+
+    <main class="main">
+      <!-- PAINEL ESQUERDO: GARAGEM + LOBBY -->
+      <section class="left-panel">
+        <div class="card garage-card">
+          <h2>Garagem</h2>
+          <div id="garage">
+            <div id="carList" class="car-list"></div>
+            <div id="carDetails" class="car-details">
+              <h3>Carro selecionado</h3>
+              <p>Selecione um carro na lista.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Lobby & Multiplayer</h2>
+          <label>
+            Nome do piloto
+            <input id="playerName" type="text" placeholder="Seu nome" />
+          </label>
+          <button id="btnQueue" class="btn primary">Entrar na fila ranqueada</button>
+          <button id="btnCancelQueue" class="btn secondary">Cancelar fila</button>
+
+          <h3>Jogadores na fila</h3>
+          <ul id="queueList" class="list"></ul>
+
+          <div id="raceInfo" class="race-info">
+            <h3>Status da corrida</h3>
+            <p id="racePhaseText">Nenhuma corrida em andamento.</p>
+            <p id="countdownText"></p>
+            <p id="opponentText"></p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Controles</h2>
+          <ul class="controls-list">
+            <li><strong>W / ↑</strong> – Acelerador</li>
+            <li><strong>S / ↓</strong> – Freio</li>
+            <li><strong>Shift</strong> – Embreagem</li>
+            <li><strong>D</strong> – Marcha +</li>
+            <li><strong>A</strong> – Marcha -</li>
+            <li><strong>Espaço</strong> – Nitro</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- PAINEL CENTRAL: PISTA + HUD + DASHBOARD -->
+      <section class="center-panel">
+        <div class="card race-card">
+          <h2>Pista de Drag</h2>
+
+          <div class="track-wrapper">
+            <div class="track-bg" id="trackBg">
+              <!-- Camadas de cenário para profundidade -->
+              <div class="track-layer sky-layer"></div>
+              <div class="track-layer city-layer"></div>
+              <div class="track-layer stands-layer"></div>
+
+              <!-- Lane superior (você) -->
+              <div class="track-lane lane-1">
+                <div class="lane-railings"></div>
+                <div class="lane-markings"></div>
+                <div class="car-sprite" id="carSpriteYou">
+                  <div class="car-shadow"></div>
+                  <div class="car-body car-main" id="carBodyYou"></div>
+                  <div class="car-roof"></div>
+                  <div class="car-hood"></div>
+                  <div class="car-wheel car-wheel-front" id="carWheelYouFront"></div>
+                  <div class="car-wheel car-wheel-rear" id="carWheelYouRear"></div>
+                </div>
+              </div>
+
+              <!-- Lane inferior (oponente) -->
+              <div class="track-lane lane-2">
+                <div class="lane-railings"></div>
+                <div class="lane-markings"></div>
+                <div class="car-sprite" id="carSpriteOpp">
+                  <div class="car-shadow"></div>
+                  <div class="car-body car-main" id="carBodyOpp"></div>
+                  <div class="car-roof"></div>
+                  <div class="car-hood"></div>
+                  <div class="car-wheel car-wheel-front" id="carWheelOppFront"></div>
+                  <div class="car-wheel car-wheel-rear" id="carWheelOppRear"></div>
+                </div>
+              </div>
+
+              <!-- Estrutura de chegada -->
+              <div class="track-finish-structure">
+                <div class="finish-arch"></div>
+                <div class="finish-text">FINISH</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="track-progress-bars">
+            <div class="lane">
+              <div class="lane-label" id="laneYouLabel">Você</div>
+              <div class="lane-bar">
+                <div class="lane-progress" id="laneYou"></div>
+              </div>
+            </div>
+            <div class="lane">
+              <div class="lane-label" id="laneOppLabel">Oponente</div>
+              <div class="lane-bar">
+                <div class="lane-progress" id="laneOpp"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- HUD simples -->
+          <div class="hud">
+            <div class="hud-block">
+              <span class="hud-label">Velocidade</span>
+              <span class="hud-value" id="hudSpeed">0 km/h</span>
+            </div>
+            <div class="hud-block">
+              <span class="hud-label">Marcha</span>
+              <span class="hud-value" id="hudGear">N</span>
+            </div>
+            <div class="hud-block">
+              <span class="hud-label">RPM</span>
+              <span class="hud-value" id="hudRpm">1000</span>
+            </div>
+            <div class="hud-block">
+              <span class="hud-label">Delta</span>
+              <span class="hud-value" id="hudDelta">+0.000s</span>
+            </div>
+          </div>
+
+          <!-- DASHBOARD avançado -->
+          <div class="car-dashboard">
+            <div class="dash-left">
+              <div class="rpm-gauge">
+                <div class="rpm-bar" id="rpmBar"></div>
+                <div class="rpm-label">RPM</div>
+                <div class="rpm-value" id="rpmValue">0</div>
+              </div>
+            </div>
+
+            <div class="dash-center">
+              <div class="gear-display" id="gearDisplay">N</div>
+              <div class="speed-display" id="speedDisplay">0</div>
+              <div class="speed-unit">km/h</div>
+
+              <div class="shift-light" id="shiftLight"></div>
+
+              <div class="warning-area">
+                <div class="warn warn-temp" id="warnTemp">TEMP</div>
+                <div class="warn warn-oil" id="warnOil">OIL</div>
+                <div class="warn warn-nitro" id="warnNitro">N2O</div>
+              </div>
+            </div>
+
+            <div class="dash-right">
+              <div class="small-info">
+                <div>Delta</div>
+                <div id="dashDelta">+0.000s</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="results" id="resultsPanel">
+            <h3>Resultados</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>Pos</th>
+                  <th>Piloto</th>
+                  <th>Carro</th>
+                  <th>RT</th>
+                  <th>Tempo</th>
+                </tr>
+              </thead>
+              <tbody id="resultsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- PAINEL DIREITO: TUNING -->
+      <section class="right-panel">
+        <div class="card tuning-card">
+          <h2>Tuning & Telemetria</h2>
+
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="tabPreset">Preset</button>
+            <button class="tab-btn" data-tab="tabEngine">Motor</button>
+            <button class="tab-btn" data-tab="tabTransmission">Transmissão</button>
+            <button class="tab-btn" data-tab="tabTires">Pneus</button>
+            <button class="tab-btn" data-tab="tabSuspension">Suspensão & Chassi</button>
+            <button class="tab-btn" data-tab="tabAero">Aero</button>
+            <button class="tab-btn" data-tab="tabElectronics">Eletrônica</button>
+          </div>
+
+          <!-- PRESET -->
+          <div class="tab-panel" id="tabPreset">
+            <label>
+              Preset rápido
+              <select id="presetSelect">
+                <option value="balanced">Equilibrado</option>
+                <option value="grip">Saída forte (grip)</option>
+                <option value="topend">Velocidade final</option>
+              </select>
+            </label>
+            <button id="btnApplyPreset" class="btn small">Aplicar preset</button>
+            <p class="hint">
+              Use um preset como base e refine nas abas técnicas. O setup atual é enviado ao servidor quando você entra na fila.
+            </p>
+          </div>
+
+          <!-- MOTOR -->
+          <div class="tab-panel hidden" id="tabEngine">
+            <h3>Combustível (AFR)</h3>
+            <div class="slider-row">
+              <span>AFR baixas rotações</span>
+              <input type="range" min="10" max="14" step="0.1" id="engineAfrLow" value="12.0" />
+              <span class="slider-value" id="val_engineAfrLow">12.0</span>
+            </div>
+            <div class="slider-row">
+              <span>AFR altas rotações</span>
+              <input type="range" min="10" max="14" step="0.1" id="engineAfrHigh" value="12.5" />
+              <span class="slider-value" id="val_engineAfrHigh">12.5</span>
+            </div>
+
+            <h3>Ignition timing (°)</h3>
+            <div class="slider-row">
+              <span>Baixas rotações</span>
+              <input type="range" min="0" max="30" step="1" id="engineIgnLow" value="10" />
+              <span class="slider-value" id="val_engineIgnLow">10</span>
+            </div>
+            <div class="slider-row">
+              <span>Altas rotações</span>
+              <input type="range" min="0" max="40" step="1" id="engineIgnHigh" value="25" />
+              <span class="slider-value" id="val_engineIgnHigh">25</span>
+            </div>
+
+            <h3>Boost (Turbo)</h3>
+            <div class="slider-row">
+              <span>Boost baixo (bar)</span>
+              <input type="range" min="0" max="2" step="0.05" id="engineBoostLow" value="0.8" />
+              <span class="slider-value" id="val_engineBoostLow">0.8</span>
+            </div>
+            <div class="slider-row">
+              <span>Boost alto (bar)</span>
+              <input type="range" min="0" max="2" step="0.05" id="engineBoostHigh" value="1.2" />
+              <span class="slider-value" id="val_engineBoostHigh">1.2</span>
+            </div>
+
+            <h3>Nitro</h3>
+            <label class="checkbox-row">
+              <input type="checkbox" id="engineNitroEnabled" checked />
+              Nitro ativado
+            </label>
+            <div class="slider-row">
+              <span>Tamanho do jato</span>
+              <input type="range" min="0" max="1" step="0.05" id="engineNitroShot" value="0.3" />
+              <span class="slider-value" id="val_engineNitroShot">0.3</span>
+            </div>
+            <div class="slider-row">
+              <span>RPM mínimo para nitro</span>
+              <input type="range" min="3000" max="9000" step="100" id="engineNitroMinRpm" value="4000" />
+              <span class="slider-value" id="val_engineNitroMinRpm">4000</span>
+            </div>
+
+            <h3>Limitador & Combustível</h3>
+            <div class="slider-row">
+              <span>Limitador (RPM)</span>
+              <input type="range" min="6000" max="9000" step="100" id="engineRevLimiter" value="7500" />
+              <span class="slider-value" id="val_engineRevLimiter">7500</span>
+            </div>
+            <label>
+              Tipo de combustível
+              <select id="engineFuelType">
+                <option value="pump">Gasolina comum</option>
+                <option value="ethanol">Etanol</option>
+                <option value="racing" selected>Racing fuel</option>
+              </select>
+            </label>
+          </div>
+
+          <!-- TRANSMISSÃO -->
+          <div class="tab-panel hidden" id="tabTransmission">
+            <h3>Final drive</h3>
+            <div class="slider-row">
+              <span>Relação final</span>
+              <input type="range" min="2.5" max="5.0" step="0.05" id="transFinalDrive" value="3.9" />
+              <span class="slider-value" id="val_transFinalDrive">3.9</span>
+            </div>
+
+            <h3>Marchas</h3>
+            <div class="grid-2">
+              <label>1ª
+                <input type="number" step="0.01" id="gear1" value="3.1" />
+              </label>
+              <label>2ª
+                <input type="number" step="0.01" id="gear2" value="2.2" />
+              </label>
+              <label>3ª
+                <input type="number" step="0.01" id="gear3" value="1.6" />
+              </label>
+              <label>4ª
+                <input type="number" step="0.01" id="gear4" value="1.25" />
+              </label>
+              <label>5ª
+                <input type="number" step="0.01" id="gear5" value="1.0" />
+              </label>
+              <label>6ª
+                <input type="number" step="0.01" id="gear6" value="0.85" />
+              </label>
+            </div>
+
+            <h3>Largada</h3>
+            <div class="slider-row">
+              <span>RPM de launch control</span>
+              <input type="range" min="3000" max="6500" step="100" id="transLaunchRpm" value="4500" />
+              <span class="slider-value" id="val_transLaunchRpm">4500</span>
+            </div>
+            <div class="slider-row">
+              <span>Tempo de troca (s)</span>
+              <input type="range" min="0.05" max="0.4" step="0.01" id="transShiftTime" value="0.15" />
+              <span class="slider-value" id="val_transShiftTime">0.15</span>
+            </div>
+          </div>
+
+          <!-- PNEUS -->
+          <div class="tab-panel hidden" id="tabTires">
+            <h3>Composto</h3>
+            <label>Tipo de pneu
+              <select id="tiresCompound">
+                <option value="street">Street</option>
+                <option value="semi">Semi-slick</</option>
+                <option value="radial">Drag radial</option>
+                <option value="drag" selected>Drag slick</option>
+              </select>
+            </label>
+
+            <h3>Pressão (psi)</h3>
+            <div class="slider-row">
+              <span>Dianteiro</span>
+              <input type="range" min="18" max="40" step="1" id="tiresPressureFront" value="26" />
+              <span class="slider-value" id="val_tiresPressureFront">26</span>
+            </div>
+            <div class="slider-row">
+              <span>Traseiro</span>
+              <input type="range" min="10" max="30" step="1" id="tiresPressureRear" value="18" />
+              <span class="slider-value" id="val_tiresPressureRear">18</span>
+            </div>
+
+            <h3>Largura</h3>
+            <div class="slider-row">
+              <span>Largura traseira (mm)</span>
+              <input type="range" min="255" max="345" step="5" id="tiresWidth" value="305" />
+              <span class="slider-value" id="val_tiresWidth">305</span>
+            </div>
+
+            <h3>Temperatura alvo</h3>
+            <div class="slider-row">
+              <span>Temperatura ideal (°C)</span>
+              <input type="range" min="60" max="120" step="1" id="tiresTempTarget" value="90" />
+              <span class="slider-value" id="val_tiresTempTarget">90</span>
+            </div>
+          </div>
+
+          <!-- SUSPENSÃO & CHASSI -->
+          <div class="tab-panel hidden" id="tabSuspension">
+            <h3>Altura de rodagem (cm)</h3>
+            <div class="slider-row">
+              <span>Frente</span>
+              <input type="range" min="5" max="15" step="0.5" id="suspRideFront" value="8" />
+              <span class="slider-value" id="val_suspRideFront">8</span>
+            </div>
+            <div class="slider-row">
+              <span>Traseira</span>
+              <input type="range" min="5" max="15" step="0.5" id="suspRideRear" value="10" />
+              <span class="slider-value" id="val_suspRideRear">10</span>
+            </div>
+
+            <h3>Rigidez de mola</h3>
+            <div class="slider-row">
+              <span>Frente</span>
+              <input type="range" min="2" max="10" step="0.5" id="suspSpringFront" value="6" />
+              <span class="slider-value" id="val_suspSpringFront">6</span>
+            </div>
+            <div class="slider-row">
+              <span>Traseira</span>
+              <input type="range" min="2" max="10" step="0.5" id="suspSpringRear" value="4" />
+              <span class="slider-value" id="val_suspSpringRear">4</span>
+            </div>
+
+            <h3>Amortecimento</h3>
+            <div class="slider-row">
+              <span>Compressão</span>
+              <input type="range" min="1" max="10" step="0.5" id="suspDampComp" value="5" />
+              <span class="slider-value" id="val_suspDampComp">5</span>
+            </div>
+            <div class="slider-row">
+              <span>Retorno</span>
+              <input type="range" min="1" max="10" step="0.5" id="suspDampReb" value="5" />
+              <span class="slider-value" id="val_suspDampReb">5</span>
+            </div>
+
+            <h3>Chassi</h3>
+            <div class="slider-row">
+              <span>Peso total (kg)</span>
+              <input type="range" min="1100" max="2100" step="10" id="chassisMass" value="1250" />
+              <span class="slider-value" id="val_chassisMass">1250</span>
+            </div>
+            <div class="slider-row">
+              <span>Distribuição dianteira (%)</span>
+              <input type="range" min="0.45" max="0.6" step="0.01" id="chassisWeightFront" value="0.52" />
+              <span class="slider-value" id="val_chassisWeightFront">0.52</span>
+            </div>
+          </div>
+
+          <!-- AERO -->
+          <div class="tab-panel hidden" id="tabAero">
+            <h3>Arrasto</h3>
+            <div class="slider-row">
+              <span>Coeficiente (Cd)</span>
+              <input type="range" min="0.25" max="0.7" step="0.01" id="aeroCd" value="0.38" />
+              <span class="slider-value" id="val_aeroCd">0.38</span>
+            </div>
+            <div class="slider-row">
+              <span>Área frontal (m²)</span>
+              <input type="range" min="1.8" max="2.6" step="0.05" id="aeroArea" value="2.1" />
+              <span class="slider-value" id="val_aeroArea">2.1</span>
+            </div>
+
+            <h3>Asa traseira</h3>
+            <div class="slider-row">
+              <span>Ângulo da asa (°)</span>
+              <input type="range" min="0" max="20" step="1" id="aeroWing" value="5" />
+              <span class="slider-value" id="val_aeroWing">5</span>
+            </div>
+            <div class="slider-row">
+              <span>Estabilidade (0–1)</span>
+              <input type="range" min="0" max="1" step="0.05" id="aeroStability" value="0.8" />
+              <span class="slider-value" id="val_aeroStability">0.8</span>
+            </div>
+          </div>
+
+          <!-- ELETRÔNICA -->
+          <div class="tab-panel hidden" id="tabElectronics">
+            <h3>Controle de tração</h3>
+            <div class="slider-row">
+              <span>Intensidade (0–1)</span>
+              <input type="range" min="0" max="1" step="0.05" id="elecTc" value="0.3" />
+              <span class="slider-value" id="val_elecTc">0.3</span>
+            </div>
+
+            <h3>Launch control avançado</h3>
+            <div class="slider-row">
+              <span>Agressividade (0–1)</span>
+              <input type="range" min="0" max="1" step="0.05" id="elecLcAgg" value="0.5" />
+              <span class="slider-value" id="val_elecLcAgg">0.5</span>
+            </div>
+
+            <p class="hint">
+              Esses parâmetros afetam slip, tração e entrega de potência. A base da física está pronta pra aprofundar.
+            </p>
+          </div>
+
+          <button id="btnSaveSetup" class="btn primary full">Salvar setup (usar nas próximas corridas)</button>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
